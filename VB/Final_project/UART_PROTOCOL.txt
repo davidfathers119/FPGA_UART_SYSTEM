@@ -1,0 +1,97 @@
+UART navigation protocol
+========================
+
+Commands are raw single bytes, not ASCII hex strings.
+
+0x00: Disconnect. FPGA enters IDLE; PC stops the shared timer and closes
+	  the serial port, then returns to Form1.
+0x01: Enter LED_TEST.
+0x02: Enter SEG_TEST.
+0x03: Enter PIN_UART.
+0x04: Enter CPU_monitor.
+0x05: Enter ADC_monitor.
+0x06: Enter Game1.
+0x07: Enter Game2.
+0xF0: Return to selection. PC keeps the serial port and shared timer active,
+	  closes the current mode dialog, and returns to the existing Form2.
+
+The Return to Selection button and the mode window's X button send 0xF0.
+Disconnect still sends only 0x00. A failed return write keeps the mode dialog
+open and reports the error. Return writes have a 1000 ms timeout.
+
+FPGA implementation
+-------------------
+The current uart_demo FPGA implements IDLE, LED_TEST (0x01), SEG_TEST
+(0x02), CPU_monitor (0x04), ADC_monitor (0x05), Game1 (0x06), and
+Game2 (0x07). Command 0x03 is reserved by the PC but is not implemented yet.
+
+0xF0 has global priority in the implemented modes: it stops LED and SEG
+effects, clears partial SEG input, and returns to IDLE without resetting the
+UART receiver. The FPGA can then accept a new mode selection. It does not
+display 0xF0 as data. Future modes must apply the same global return rule.
+
+There is no acknowledgement handshake in the current PC protocol. A successful
+serial write confirms only that the PC submitted the command, not that the
+FPGA has changed state. Program a bitstream containing the 0xF0 implementation
+before using Return to Selection, or the PC and FPGA states can diverge.
+
+CPU monitor data (38400 baud, 8N1)
+---------------------------------
+While in CPU_monitor, VB sends each snapshot as 53 ASCII bytes:
+  '@' + 7 fields of 7 characters + 2 uppercase hexadecimal checksum digits + '#'
+The checksum is XOR of the 49 ASCII field bytes. Each field is either seven
+decimal digits (leading zeroes) or seven '-' bytes indicating unavailable or
+out of range. Fields are CPU load in tenths of a percent, speed in hundredths
+of GHz, temperature in tenths of a degree C, process count, thread count,
+handle count, and uptime in dHHMMSS (0 through 9 days).
+
+FPGA commits only complete, valid frames. Invalid or interrupted frames and
+50 ms inter-byte timeout invalidate the display; 10 seconds without a valid
+frame also invalidates it. The selected field shows its 1-7 index followed by
+seven digits; invalid data shows the index and Eor. Decimal points identify
+the scale or uptime separators. R17 (btn_pin[1]) selects the next field; U4
+(btn_pin[4]) selects the previous field, wrapping at both ends. Each press
+is debounced. Entering the mode resets selection to 1. DVD VGA continues.
+Values outside a field's range, including uptime of 10 days or more, show Eor.
+0x00 and 0xF0 always interrupt parsing and take priority over snapshot data.
+
+ADC monitor data (38400 baud, 8N1)
+---------------------------------
+VAUX1 uses C12 (positive) and B12 (negative), as in the XADC example.
+The FPGA sends approximately ten frames per second after a valid conversion:
+  '@' + 3 uppercase hexadecimal ADC digits + 2 hexadecimal checksum digits + '#'
+The checksum is XOR of the three ASCII ADC digits. The 12-bit value is
+0..4095. The PC validates each complete frame, shows the raw value and percent,
+and maps 0 to white and 4095 to red; invalid or missing data is reported.
+The lower eight LEDs form a bar at values 1, 513, 1025, 1537, 2049, 2561,
+3073, and 3585. Zero turns them all off. Other LEDs are off. Return or disconnect stops sending
+and clears the LEDs. Verify the board's analog input limits before connecting
+an external signal; the ADC's unipolar differential conversion range is 0..1 V.
+
+Game1 - Tetris
+--------------
+0x06 selects Game1 from IDLE, displays the game on VGA and starts paused.
+U4 starts/pauses, R11 moves right, V1 moves left, R15 rotates clockwise,
+and R17 hard-drops the current piece. Inputs are debounced and work only while
+Game1 is active. The board is 10 by 14; the VGA display shows NEXT, SCORE and
+PAUSE or GAME OVER. Completed rows flash together for two seconds before
+clearing; the game can be paused during the effect. Each cleared row adds one
+point, up to 999. The playfield has black grid lines. After game
+over, U4 resets and starts a new game. 0xF0 and 0x00 immediately stop and
+reset the game and restore DVD standby; 0xF0 retains the serial connection.
+The supplied Tetris project's missing image ROMs are replaced with a simple
+generated font; its HOLD feature is not used.
+
+Game2 - Pac-Man
+---------------
+0x07 selects Game2 from IDLE. The maze is shown on VGA and remains still
+until any direction button is pressed. U4 moves up, R11 right, R17 down,
+and V1 left. The chosen direction continues until blocked or changed; an
+early turn is remembered until it becomes possible. Movement is one tile
+approximately every 0.18 seconds. The four ghosts patrol fixed paths.
+Contact with a ghost ends the game; collecting all 151 pellets wins.
+Large and small pellets have the same scoring effect; neither grants
+invincibility. After a win or loss, R15 resets the maze to the ready state.
+0xF0 and 0x00 immediately stop and reset the game and restore DVD standby;
+0xF0 retains the serial connection. See GAME2_LICENSE.txt for attribution
+to the source maze and artwork.

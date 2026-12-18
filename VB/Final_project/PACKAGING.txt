@@ -1,0 +1,57 @@
+Portable single-EXE build
+=========================
+
+Requirements for building:
+- Visual Studio with .NET desktop development and .NET Framework 4.7.2 targeting pack.
+- Restore packages.config (Fody 6.9.3 and Costura.Fody 6.0.0 are build-only dependencies).
+
+Build in Visual Studio:
+1. Restore NuGet packages.
+2. Select Release / Any CPU and rebuild the project.
+3. Distribute only bin\Portable\Final_project.exe.
+
+The Release build is explicitly x64 even though the solution platform label
+is Any CPU. This matches the existing win-x64 LibreHardwareMonitor dependency.
+Debug builds keep separate DLLs for debugging; do not distribute obj outputs.
+
+Directory.Build.targets provides the build settings, package imports and
+single-EXE copy step without modifying the IDE-locked project file. Keep this
+file, FodyWeavers.xml, packages.config and My Project\app.manifest with the
+source project. Rebuild Release after every application change.
+
+Runtime:
+- 64-bit Windows with .NET Framework 4.7.2 or newer (4.8 recommended).
+- Double-click the portable EXE. Its embedded requireAdministrator manifest
+  requests Windows administrator consent/credentials before application code
+  runs. Cancelling UAC prevents launch. Already elevated sessions may not show
+  another prompt; UAC behavior also depends on Windows policy.
+- The EXE contains its managed dependency DLLs; it does not contain Windows,
+  .NET Framework, USB/serial drivers, or the FPGA firmware.
+- Hardware monitoring may extract/load its own driver and can still be blocked
+  by Windows security policy; administrator rights do not override such policy.
+- No installation is required. Application settings/driver temporary files may
+  still be written by .NET or the monitoring libraries.
+- Windows SmartScreen may warn about an unsigned downloaded EXE. A code-signing
+  certificate is not included; do not disable Windows security protections.
+
+Validation:
+The isolated single-EXE directory was tested for embedded dependency resolution,
+main-window display/normal close, and CPU load/temperature readings. The native
+manifest was verified to request administrator permission. The test environment
+was already elevated, so the interactive UAC prompt still needs a normal-user
+launch check. WMI queries timed out in both portable Release and ordinary Debug
+during validation; the existing timeout retry remains in place. No serial port
+or FPGA was operated during packaging tests.
+
+Test the copied EXE on the destination PC, including CPU readings, COM port
+connection, mode selection/return, disconnect and closing. The FPGA must use
+the UART protocol documented in UART_PROTOCOL.txt.
+
+Maintenance note:
+Costura is in maintenance mode and its maintainers do not promise VB.NET
+support. This project explicitly references mscorlib for the IL weaver and
+validates the generated EXE. Re-test portable behavior after package upgrades.
+
+Dependencies retain their original licenses. Review the licenses in restored
+NuGet packages and provide any required notices/source offers before sharing
+the EXE with others; embedding does not remove redistribution obligations.

@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+	<ApplicationManifest>$(MSBuildProjectDirectory)\My Project\app.manifest</ApplicationManifest>
+	<DisableFody Condition=" '$(Configuration)' != 'Release' ">true</DisableFody>
+	<FodyGenerateXsd>false</FodyGenerateXsd>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+	<PlatformTarget>x64</PlatformTarget>
+	<ProcessorArchitecture>amd64</ProcessorArchitecture>
+	<Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup Condition=" '$(Configuration)' == 'Release' ">
+	<Reference Include="mscorlib">
+	  <Private>false</Private>
+	</Reference>
+  </ItemGroup>
+  <Import Project="..\packages\Costura.Fody.6.0.0\build\Costura.Fody.props" Condition="Exists('..\packages\Costura.Fody.6.0.0\build\Costura.Fody.props')" />
+  <Import Project="..\packages\Fody.6.9.3\build\Fody.targets" Condition="Exists('..\packages\Fody.6.9.3\build\Fody.targets')" />
+  <Import Project="..\packages\Costura.Fody.6.0.0\build\Costura.Fody.targets" Condition="Exists('..\packages\Costura.Fody.6.0.0\build\Costura.Fody.targets')" />
+  <Target Name="EnsurePackagingDependencies" BeforeTargets="PrepareForBuild" Condition=" '$(Configuration)' == 'Release' ">
+	<Error Condition=" '$(DisableFody)' == 'true' " Text="Release portable builds require Fody. Do not disable dependency embedding." />
+	<Error Condition="!Exists('..\packages\Fody.6.9.3\build\Fody.targets')" Text="Restore NuGet packages before building Release: Fody 6.9.3 is missing." />
+	<Error Condition="!Exists('..\packages\Costura.Fody.6.0.0\netclassicweaver\Costura.Fody.dll') Or !Exists('..\packages\Costura.Fody.6.0.0\netstandardweaver\Costura.Fody.dll')" Text="Restore NuGet packages before building Release: Costura.Fody 6.0.0 is missing." />
+  </Target>
+  <Target Name="PublishPortableExe" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+	<MakeDir Directories="$(MSBuildProjectDirectory)\bin\Portable" />
+	<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)\bin\Portable" />
+  </Target>
+</Project>

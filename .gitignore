@@ -1,0 +1,20 @@
+# Visual Studio and .NET build outputs
+.vs/
+**/bin/
+**/obj/
+VB/packages/
+
+# Vivado generated outputs
+FPGA/.Xil/
+FPGA/*.cache/
+FPGA/*.gen/
+FPGA/*.hw/
+FPGA/*.ip_user_files/
+FPGA/*.runs/
+FPGA/*.sim/
+FPGA/*.srcs/
+
+# Local editor and OS files
+.vscode/
+Thumbs.db
+Desktop.ini
